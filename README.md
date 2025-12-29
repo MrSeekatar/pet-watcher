@@ -51,6 +51,7 @@ To run on boot, one method is to add this to `/etc/rc.local`, adjusting folder a
 ```bash
 (cd /home/pi/pet-watcher && python3 pet_watcher.py > log.txt 2>&1) &
 ```
+
 ## Testing Motion Capture
 
 The code in [tests/capture-test-2.py](tests/capture-test-2.py) in the similar code to the final version. You can run this in the UI and it will show three windows of the images used to detect motion, and green rectangles will be around the areas it detects.
@@ -95,15 +96,15 @@ This is how ChatGPT explains how the motion detection works
 >    - The live camera feed and the thresholded difference image are displayed in real-time. Detected motion is highlighted with bounding boxes in the live feed.
 >
 
-### Key Points of Motion Detection:
+### Key Points of Motion Detection
 
-  - Motion is detected only if there is a significant pixel difference between two consecutive frames, and the detected change is larger than the specified min_area.
-  - The parameters threshold and min_area can be tuned to control the sensitivity and avoid false positives (e.g., caused by small environmental changes like flickering lights).
+- Motion is detected only if there is a significant pixel difference between two consecutive frames, and the detected change is larger than the specified min_area.
+- The parameters threshold and min_area can be tuned to control the sensitivity and avoid false positives (e.g., caused by small environmental changes like flickering lights).
 
 For example:
 
-  - A small moving object might not trigger motion detection if min_area is too high.
-  - A very slight change in brightness might trigger motion detection if threshold is too low.
+- A small moving object might not trigger motion detection if min_area is too high.
+- A very slight change in brightness might trigger motion detection if threshold is too low.
 
 ## Links
 
