@@ -4,6 +4,13 @@ import os
 
 from logger import logger
 
+class MotionStatus: # pylint: disable=R0902,R0903
+    """ This class is used to store the motion status """
+    def __init__(self):
+        self.last_send_timestamp = None
+        self.current_hour_out_of_range = False
+
+
 class MotionOptions: # pylint: disable=R0902,R0903
     """ This class is used to store the motion options """
     def __init__(self, motion_config: dict):

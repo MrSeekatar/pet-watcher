@@ -8,7 +8,7 @@ import time
 import cv2
 import picamera2
 
-from motion_options import MotionOptions
+from motion_options import MotionOptions, MotionStatus
 from get_commands import process_commands
 import send_email
 
@@ -158,17 +158,19 @@ def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
     """
 
     email_options = send_email.get_email_config()
+    status = MotionStatus()
 
     while True:
         process_commands(email_options, options)
 
         now = time.localtime()
-        nowHr = now.tm_hour
         sleep_minutes = options.time_limit_minutes
 
-        if (nowHr >= options.max_hour or nowHr < options.min_hour):
+        now_hour = now.tm_hour
+        if (now_hour >= options.max_hour or now_hour < options.min_hour):
+            status.current_hour_out_of_range = True
             logger.info("Sleeping for 10m since current hour out of range. %d < %d <= %d",
-                        options.min_hour, nowHr, options.max_hour)
+                        options.min_hour, now_hour, options.max_hour)
             sleep_minutes = 10
         else:
             image_path, trigger_image = detect_motion_ai_camera(options, picam2)
@@ -176,8 +178,10 @@ def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
             send_email.send_image(email_options, image_path, trigger_image,
                                   options.image_delay_seconds)
 
+            status.last_send_timestamp = now
+
             # wait before sending another email
-            logger.info("Sleeping for %d minutes since just sent an email",
+            logger.info("Sleeping for %d minutes since just sent an email.",
                         options.time_limit_minutes)
 
         poll_interval_seconds = options.command_polling_minutes * 60
@@ -185,11 +189,12 @@ def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
 
         while remaining_seconds > 0:
             interval = min(poll_interval_seconds, remaining_seconds)
+            logger.info("Sleeping for %d minutes to poll for commands.", interval // 60)
             time.sleep(interval)
             remaining_seconds -= interval
 
             if remaining_seconds > 0:
-                process_commands(email_options, options)
+                process_commands(email_options, options, status)
 
 if __name__ == "__main__":
     (config, picam) = setup()

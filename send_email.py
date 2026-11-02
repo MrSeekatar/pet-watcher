@@ -29,6 +29,8 @@ class MailOptions: # pylint: disable=R0902,R0903
                                 'Please see the attached image.')
         self.delete_commands = mail_config.get('delete_commands', 'true').lower() == 'true'
         self.command_keyword = mail_config.get('command_keyword', 'Petwatcher:')
+        self.log_file_name = mail_config.get('log_file_name', 'log.txt')
+        self.log_file_line_limit = int(mail_config.get('log_file_line_limit', 200))
 
 def get_email_config() -> MailOptions | None:
     """
