@@ -6,10 +6,9 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.image import MIMEImage
 import configparser
-import logging
+from pathlib import Path
 
-logger = logging.getLogger("detector")
-
+from logger import logger
 
 class MailOptions: # pylint: disable=R0902,R0903
     """ Class to hold email configuration options """
@@ -28,6 +27,8 @@ class MailOptions: # pylint: disable=R0902,R0903
         self.subject = mail_config.get('subject', 'Motion Detected')
         self.message = mail_config.get('message','Motion has been detected the Cat Detector Van. '
                                 'Please see the attached image.')
+        self.delete_commands = mail_config.get('delete_commands', 'true').lower() == 'true'
+        self.command_keyword = mail_config.get('command_keyword', 'Petwatcher:')
 
 def get_email_config() -> MailOptions | None:
     """
@@ -53,7 +54,59 @@ def get_email_config() -> MailOptions | None:
 
     return ret
 
-def send_email(mail_options : MailOptions,
+def send_text(mail_options : MailOptions,
+                message : str,
+                file_path : str) -> None:
+    """
+    Send an email optional text file
+
+    Args:
+        mail: MailOptions object with email configuration
+        file_path: Path to the file to send
+
+    """
+
+    logger.info("Sending text email")
+
+    try:
+        # Prepare the email
+        msg = MIMEMultipart('related')
+        msg['From'] = mail_options.from_email
+        msg['To'] = mail_options.to_email
+        msg['Subject'] = mail_options.subject
+
+        msg_alternative = MIMEMultipart('mixed')
+        msg.attach(msg_alternative)
+
+        msg_text = (f'<html><body>{message}')
+
+        if file_path is not None:
+            with open(file_path, "r", encoding="utf-8") as attachment:
+                text_attachment = MIMEText(attachment.read(), "plain", "utf-8")
+                text_attachment.add_header(
+                    "Content-Disposition",
+                    "attachment",
+                    filename=Path(file_path).name,
+                )
+                msg_alternative.attach(text_attachment)
+        msg_text += '</body></html>'
+        msg_alternative.attach(MIMEText(msg_text, 'html'))
+
+        # Connect to the SMTP server and send the email
+        server = smtplib.SMTP(mail_options.smtp_server, mail_options.smtp_port)
+        server.starttls()
+        server.login(mail_options.username, mail_options.password)
+        text = msg.as_string()
+        server.sendmail(mail_options.from_email, mail_options.to_email.split(','), text)
+
+        logger.info("Email sent")
+
+    except Exception as e: # pylint: disable=C0103, W0703
+        logger.exception("Error sending email: %s", e)
+    finally:
+        server.quit()
+
+def send_image(mail_options : MailOptions,
                 image_path : str,
                 trigger_image_path : str,
                 seconds: int) -> None:
@@ -110,30 +163,17 @@ def send_email(mail_options : MailOptions,
         server.login(mail_options.username, mail_options.password)
         text = msg.as_string()
         server.sendmail(mail_options.from_email, mail_options.to_email.split(','), text)
-        server.quit()
 
         logger.info("Email sent with image: %s", image_path)
 
-    except Exception as e: # pylint: disable=C0103,W0718
+    except Exception as e: # pylint: disable=C0103, W0703
         logger.exception("Error sending email: %s", e)
+    finally:
+        server.quit()
 
 if __name__ == "__main__":
-    logger = logging.getLogger("detector")
-    logger.setLevel(logging.DEBUG)
-
-    # Create console handler with a higher log level
-    ch = logging.StreamHandler()
-    ch.setLevel(logging.DEBUG)  # Set to DEBUG to capture all messages
-
-    # Create formatter and add it to the handler
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-    ch.setFormatter(formatter)
-
-    # Add the handler to the logger
-    logger.addHandler(ch)
-
     mail = get_email_config()
-    send_email(mail,
+    send_image(mail,
                "motion_images/motion_detected.jpg",
                "motion_images/motion_detected_cv2.jpg",
                1)

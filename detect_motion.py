@@ -2,67 +2,24 @@
 """
 Motion detection using Raspberry Pi Camera Module and Picamera2.
 """
-import configparser
-import logging
 import os
 import time
 
 import cv2
 import picamera2
 
+from motion_options import MotionOptions
+from get_commands import process_commands
 import send_email
+
+from logger import logger
 
 # pylint: disable=I1101
 # Module 'cv2' has no '...' member.
 # Consider adding this module to extension-pkg-allow-list if you want
 # to perform analysis based on run-time introspection of living objects.
 
-logger = logging.getLogger("detector")
-
-class MotionOptions: # pylint: disable=R0902,R0903
-    """ This class is used to store the motion options """
-    def __init__(self, motion_config: dict):
-        if motion_config is None:
-            return
-
-        # optional fields
-        self.threshold = motion_config.getint('threshold', 25)
-        self.min_area = motion_config.getint('min_area',500)
-        self.image_save_dir = motion_config.get('image_save_dir', 'motion_images')
-        self.has_display = os.environ.get("DISPLAY") is not None
-        self.image_delay_seconds = motion_config.getfloat('image_delay_seconds', 1.0)
-        self.time_limit_minutes = motion_config.getint('time_limit_minutes', 2)
-        self.max_hour = motion_config.getint('max_hour', 21)
-        self.min_hour = motion_config.getint('min_hour', 8)
-        self.picam2 : picamera2.picamera2 = None
-
-    @staticmethod
-    def get_motion_options():
-        """
-        Get the motion options from the configuration file
-
-        """
-        motion_config = configparser.ConfigParser()
-        motion_config.read('motion.ini')
-        motion = motion_config['motion']
-        if motion is None:
-            logger.error('Motion configuration not found in motion.ini')
-            return None
-
-        ret = MotionOptions(motion)
-        logger.info('Motion settings:')
-        logger.info('  Threshold      : %s', ret.threshold)
-        logger.info('  Min Area       : %s', ret.min_area)
-        logger.info('  Image Save Dir : %s', ret.image_save_dir)
-        logger.info('  Has Display    : %s', ret.has_display)
-        logger.info('  Image Delay    : %ds', ret.image_delay_seconds)
-        logger.info('  Time Limit     : %dm', ret.time_limit_minutes)
-        logger.info('  Min Hour       : %d', ret.min_hour)
-        logger.info('  Max Hour       : %d', ret.max_hour)
-
-        return ret
-
-def setup() -> MotionOptions | None:
+def setup() -> tuple[MotionOptions, picamera2.Picamera2] | None:
     """
     Setup the motion detection
     """
@@ -81,16 +38,15 @@ def setup() -> MotionOptions | None:
     motion_config = picam2.create_still_configuration(main={"size": (640, 480)})
     picam2.configure(motion_config)
     picam2.start()
-    options.picam2 = picam2
 
-    return options
+    return options,picam2
 
 # Threshold 200 doesn't work
 # 100 works, but slow motion is detected
 # 50 works, pretty well
 # 25 works
 # min_area up to 15000 works since that's the change area
-def detect_motion_ai_camera(options: MotionOptions) -> str | None: # pylint: disable=R0914
+def detect_motion_ai_camera(options: MotionOptions, picam2: picamera2.Picamera2) -> str | None: # pylint: disable=R0914
     """
     Detect motion using Raspberry Pi Camera Module and Picamera2.
 
@@ -99,7 +55,7 @@ def detect_motion_ai_camera(options: MotionOptions) -> str | None: # pylint: dis
         min_area (int): Minimum contour area to qualify as motion.
     """
     # Capture the first frame
-    frame = options.picam2.capture_array()
+    frame = picam2.capture_array()
     prev_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     prev_gray = cv2.GaussianBlur(prev_gray, (21, 21), 0)
 
@@ -115,7 +71,7 @@ def detect_motion_ai_camera(options: MotionOptions) -> str | None: # pylint: dis
                 # capture the current image and write it out
                 logger.debug("Motion detected at %s, and > %.1f sec has passed",
                       motion_detected, options.image_delay_seconds)
-                frame = cv2.cvtColor(options.picam2.capture_array(), cv2.COLOR_BGR2RGB)
+                frame = cv2.cvtColor(picam2.capture_array(), cv2.COLOR_BGR2RGB)
                 path = os.path.join(options.image_save_dir, "motion_detected.jpg")
                 cv2.imwrite(path, frame)
                 return path,os.path.join(options.image_save_dir, "motion_detected_cv2.jpg")
@@ -130,7 +86,7 @@ def detect_motion_ai_camera(options: MotionOptions) -> str | None: # pylint: dis
                 continue
 
             # Capture the next frame
-            frame = options.picam2.capture_array()
+            frame = picam2.capture_array()
 
             gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             gray_frame = cv2.GaussianBlur(gray_frame, (21, 21), 0)
@@ -184,12 +140,12 @@ def detect_motion_ai_camera(options: MotionOptions) -> str | None: # pylint: dis
 
     except KeyboardInterrupt:
         logger.debug("Motion detection interrupted.")
-        options.picam2.stop()
+        picam2.stop()
         cv2.destroyAllWindows()
 
     return None
 
-def detect_motion(options: MotionOptions):
+def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
     """
     Detect motion using Raspberry Pi Camera Module and Picamera2.
 
@@ -198,30 +154,33 @@ def detect_motion(options: MotionOptions):
 
     Args:
         options: MotionOptions object with motion configuration
+        picam2: Picamera2 object
     """
 
     email_options = send_email.get_email_config()
 
     while True:
+        process_commands(email_options, options)
         now = time.localtime().tm_hour
         if (now >= options.max_hour or now < options.min_hour):
-            logger.info("Sleeping for 10m since current hour out of range. %d < %d <= %d", options.min_hour, now, options.max_hour)
+            logger.info("Sleeping for 10m since current hour out of range. %d < %d <= %d",
+                        options.min_hour, now, options.max_hour)
             time.sleep(10*60)
             continue
-        image_path, triggerImage = detect_motion_ai_camera(options)
+        image_path, trigger_image = detect_motion_ai_camera(options, picam2)
 
-        send_email.send_email(email_options, image_path, triggerImage, options.image_delay_seconds)
+        send_email.send_image(email_options, image_path, trigger_image, options.image_delay_seconds)
 
         # wait before sending another email
         logger.info("Sleeping for %d minutes since just sent an email", options.time_limit_minutes)
         time.sleep(options.time_limit_minutes*60)
 
 if __name__ == "__main__":
-    config = setup()
+    (config, picam) = setup()
 
     if config is None:
         logger.error('Missing config in motion.ini')
-    elif config.picam2 is None:
+    elif picam is None:
         logger.error('Camera not initialized')
     else:
-        detect_motion(config)
+        detect_motion(config, picam)

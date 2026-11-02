@@ -2,7 +2,7 @@ import cv2
 import os
 from datetime import datetime
 
-from send_email import send_email
+from send_email import send_image
 def setup_camera():
     pass
 
@@ -51,7 +51,7 @@ def detect_motion(last_email_time, CONTOUR_THRESHOLD, IMAGE_SAVE_DIR, CHECK_INTE
             # Check if enough time has passed since the last email
             if last_email_time is None or datetime.now() - last_email_time > TIME_LIMIT:
                 print(f"Sending email since {datetime.now()} - {last_email_time} > {TIME_LIMIT}")
-                send_email(image_path)
+                send_image(image_path)
                 last_email_time = datetime.now()
             else:
                 print(f"Not sending email since {datetime.now()} - {last_email_time} <= {TIME_LIMIT}")

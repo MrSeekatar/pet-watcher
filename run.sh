@@ -9,7 +9,7 @@ run()
 
 lint()
 {
-    pylint pet_watcher.py send_email.py detect_motion.py
+    pylint pet_watcher.py send_email.py detect_motion.py logger.py motion_options.py get_commands.py
 }
 
 Help()
