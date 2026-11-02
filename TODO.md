@@ -11,9 +11,10 @@ sudo apt install imx500-all
 
 - [ ] Send hourly status email if nothing was sent within time_limit_minutes
 - [ ] Add commands that can be sent via email. Must be from the first email in the email_to list.
-  - [ ] `petwatcher: help` - send list of commands
-  - [ ] `petwatcher: status` - send current status (motions detected, etc)
-  - [ ] `petwatcher: config` - send current configuration, all config values, time
+  - [x] `petwatcher: help` - send list of commands
+  - [x] `petwatcher: status` - send current status (motions detected, etc)
+  - [x] `petwatcher: config` - send current configuration, all config values, time
+  - [x] `petwatcher: logs` - send the recent lines of the application log
   - [ ] `petwatcher: send` - send an image immediately
   - [ ] `petwatcher: restart` - restart the petwatcher program
   - [ ] `petwatcher: set email_to email[,email]` - set list of emails to notify

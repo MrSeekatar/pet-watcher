@@ -6,7 +6,6 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 import time
 
 from motion_options import MotionOptions, MotionStatus
@@ -14,7 +13,9 @@ from send_email import MailOptions, send_text, get_email_config
 
 from logger import logger
 
-def process_commands(mail_options : MailOptions, motion_options : MotionOptions, status : MotionStatus) -> None:
+def process_commands(mail_options : MailOptions,
+                     motion_options : MotionOptions,
+                     status : MotionStatus) -> None:
     """Process commands from emails, if any"""
     commands = fetch_commands(mail_options)
     if commands:
@@ -86,11 +87,14 @@ def process_status_command(mail_options : MailOptions, status : MotionStatus):
         time.strftime("%Y-%m-%d %H:%M:%S %Z", status.last_send_timestamp)
         if status.last_send_timestamp else "N/A"
     )
+    minutes_since_last_send = (
+        int((time.time() - time.mktime(status.last_send_timestamp)) // 60)
+        if status.last_send_timestamp else "N/A"
+    )
     send_text(mail_options, f"""
         <h3>Motion detection status</h3>
         <ul>
-            <li>Last send timestamp: {last_send_time}</li>
-            <li>Minutes since last send: {((time.localtime() - status.last_send_timestamp).tm_min if status.last_send_timestamp else 'N/A')}</li>
+            <li>Last send timestamp: {last_send_time} {minutes_since_last_send}m ago</li>
             <li>Current hour out of range: {status.current_hour_out_of_range}</li>
         </ul>
     """, None)
@@ -201,3 +205,8 @@ if __name__ == "__main__":
     mail = get_email_config()
     motion = MotionOptions.get_motion_options()
     process_logs_command(mail)
+
+    m = MotionStatus()
+    m.last_send_timestamp = time.localtime(time.time() - 3600)  # 1 hour ago
+    m.current_hour_out_of_range = True
+    process_status_command(mail, m)
