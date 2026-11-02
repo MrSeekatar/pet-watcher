@@ -19,6 +19,7 @@ class MotionOptions: # pylint: disable=R0902,R0903
         self.time_limit_minutes = motion_config.getint('time_limit_minutes', 2)
         self.max_hour = motion_config.getint('max_hour', 21)
         self.min_hour = motion_config.getint('min_hour', 8)
+        self.command_polling_minutes = int(motion_config.get('command_polling_minutes', 5))
 
     @staticmethod
     def get_motion_options():
@@ -43,5 +44,6 @@ class MotionOptions: # pylint: disable=R0902,R0903
         logger.info('  Time Limit     : %dm', ret.time_limit_minutes)
         logger.info('  Min Hour       : %d', ret.min_hour)
         logger.info('  Max Hour       : %d', ret.max_hour)
+        logger.info('  Command Polling: %dm', ret.command_polling_minutes)
 
         return ret

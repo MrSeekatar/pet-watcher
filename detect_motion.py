@@ -161,19 +161,35 @@ def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
 
     while True:
         process_commands(email_options, options)
-        now = time.localtime().tm_hour
-        if (now >= options.max_hour or now < options.min_hour):
+
+        now = time.localtime()
+        nowHr = now.tm_hour
+        sleep_minutes = options.time_limit_minutes
+
+        if (nowHr >= options.max_hour or nowHr < options.min_hour):
             logger.info("Sleeping for 10m since current hour out of range. %d < %d <= %d",
-                        options.min_hour, now, options.max_hour)
-            time.sleep(10*60)
-            continue
-        image_path, trigger_image = detect_motion_ai_camera(options, picam2)
+                        options.min_hour, nowHr, options.max_hour)
+            sleep_minutes = 10
+        else:
+            image_path, trigger_image = detect_motion_ai_camera(options, picam2)
 
-        send_email.send_image(email_options, image_path, trigger_image, options.image_delay_seconds)
+            send_email.send_image(email_options, image_path, trigger_image,
+                                  options.image_delay_seconds)
 
-        # wait before sending another email
-        logger.info("Sleeping for %d minutes since just sent an email", options.time_limit_minutes)
-        time.sleep(options.time_limit_minutes*60)
+            # wait before sending another email
+            logger.info("Sleeping for %d minutes since just sent an email",
+                        options.time_limit_minutes)
+
+        poll_interval_seconds = options.command_polling_minutes * 60
+        remaining_seconds = sleep_minutes * 60
+
+        while remaining_seconds > 0:
+            interval = min(poll_interval_seconds, remaining_seconds)
+            time.sleep(interval)
+            remaining_seconds -= interval
+
+            if remaining_seconds > 0:
+                process_commands(email_options, options)
 
 if __name__ == "__main__":
     (config, picam) = setup()

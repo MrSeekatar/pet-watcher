@@ -31,6 +31,7 @@ def process_commands(mail_options : MailOptions, motion_options : MotionOptions)
                         <li>time_limit_minutes: {motion_options.time_limit_minutes}</li>
                         <li>min_hour: {motion_options.min_hour}</li>
                         <li>max_hour: {motion_options.max_hour}</li>
+                        <li>command_polling_minutes: {motion_options.command_polling_minutes}</li>
                     </ul>
 
                     <h3>Email configuration</h3>
