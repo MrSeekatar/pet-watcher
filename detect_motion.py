@@ -161,8 +161,6 @@ def detect_motion(options: MotionOptions, picam2: picamera2.Picamera2):
     status = MotionStatus()
 
     while True:
-        process_commands(email_options, options, status)
-
         now = time.localtime()
         sleep_minutes = options.time_limit_minutes
 

@@ -197,3 +197,4 @@ init-dont-commit.sh
 nohup.out
 !motion.ini
 log.txt
+start-ssh.sh

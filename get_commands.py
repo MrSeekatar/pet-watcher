@@ -5,6 +5,7 @@ from email.header import decode_header
 from collections import deque
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import re
 import time
 
@@ -63,6 +64,31 @@ def process_logs_command(mail_options: MailOptions) -> None:
         logger.error("Log file %s does not exist.", log_path)
         send_text(mail_options, "<p>Log file does not exist.</p>", None)
         return
+    try:
+        with log_path.open("r", encoding="utf-8", errors="replace") as log_file:
+            last_lines = deque(log_file, maxlen=mail_options.log_file_line_limit)
+    except OSError:
+        logger.exception("Could not read log file %s", log_path)
+        send_text(mail_options, "<p>Could not read the application log.</p>", None)
+        return
+
+    with TemporaryDirectory(prefix="pet-watcher-logs-") as temp_dir:
+        attachment_path = Path(temp_dir) / "log.txt"
+        attachment_path.write_text("".join(last_lines), encoding="utf-8")
+        modified_at = datetime.fromtimestamp(log_path.stat().st_mtime).astimezone()
+        formatted_modified_at = modified_at.strftime("%Y-%m-%d %H:%M:%S %Z")
+
+        send_text(mail_options, f"""
+            <p>The {len(last_lines)} most recent lines of the log file are attached. It was last modified at {formatted_modified_at}</p>
+            """, str(attachment_path))
+
+def process_logs_command_inline(mail_options: MailOptions) -> None:
+    """Email the last 200 lines of the application log."""
+    log_path = Path(mail_options.log_file_name)
+    if not log_path.exists():
+        logger.error("Log file %s does not exist.", log_path)
+        send_text(mail_options, "<p>Log file does not exist.</p>", None)
+        return
 
     try:
         with log_path.open("r", encoding="utf-8", errors="replace") as log_file:
@@ -72,7 +98,9 @@ def process_logs_command(mail_options: MailOptions) -> None:
         send_text(mail_options, f"""
             <p>The {len(last_lines)} most recent lines of the log file, last modified {formatted_modified_at}:</p>
             <hr>
-            <pre>{''.join(last_lines)}</pre>
+            <pre style="white-space: pre-wrap; font-family: monospace;">
+            {''.join(last_lines)}
+            </pre>
             """,
             None)
     except OSError:
@@ -183,9 +211,10 @@ def fetch_commands(mail_options : MailOptions) -> list[str] | None:
                         imap.store(email_id, '+FLAGS', '\\Deleted')
                         logger.debug("  - Marked for deletion")
 
-                        # Permanently delete marked emails
-                        imap.expunge()
-                        logger.info("Deleted %d email(s)", len(email_ids))
+                # Permanently delete marked emails
+                if mail_options.delete_commands:
+                    imap.expunge()
+                    logger.info("Deleted %d email(s)", len(email_ids))
 
                 if commands:
                     logger.info("Commands extracted from emails: %s", commands)

@@ -72,15 +72,14 @@ def send_text(mail_options : MailOptions,
 
     try:
         # Prepare the email
-        msg = MIMEMultipart('related')
+        msg = MIMEMultipart('mixed')
         msg['From'] = mail_options.from_email
         msg['To'] = mail_options.to_email
         msg['Subject'] = mail_options.subject
 
-        msg_alternative = MIMEMultipart('mixed')
-        msg.attach(msg_alternative)
-
         msg_text = (f'<html><body>{message}')
+        msg_text += '</body></html>'
+        msg.attach(MIMEText(msg_text, 'html'))
 
         if file_path is not None:
             with open(file_path, "r", encoding="utf-8") as attachment:
@@ -90,9 +89,7 @@ def send_text(mail_options : MailOptions,
                     "attachment",
                     filename=Path(file_path).name,
                 )
-                msg_alternative.attach(text_attachment)
-        msg_text += '</body></html>'
-        msg_alternative.attach(MIMEText(msg_text, 'html'))
+                msg.attach(text_attachment)
 
         # Connect to the SMTP server and send the email
         server = smtplib.SMTP(mail_options.smtp_server, mail_options.smtp_port)

@@ -4,12 +4,21 @@ run()
 {
     rm log.txt || true
     python3 pet_watcher.py > log.txt 2>&1 &
-    echo Running in the background. To see output: tail -f log.txt
+    tail -f log.txt
 }
 
 lint()
 {
     pylint pet_watcher.py send_email.py detect_motion.py logger.py motion_options.py get_commands.py
+}
+
+stop()
+{
+    if pkill -TERM -f '^python3 pet_watcher\.py$'; then
+        echo "Stopped pet_watcher.py"
+    else
+        echo "No python3 pet_watcher.py process found"
+    fi
 }
 
 Help()
@@ -18,6 +27,7 @@ Help()
     echo
     echo "  run    # runs the watcher"
     echo "  lint   # does lint"
+    echo "  stop   # stops the watcher"
     echo
 }
 
@@ -33,6 +43,8 @@ while (( "$#")); do
             lint;;
         run)
             run;;
+        stop)
+            stop;;
         *)
             Help;;
     esac
